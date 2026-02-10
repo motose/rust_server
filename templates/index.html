@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <title>Rust 住所検索</title>
+    <link rel="icon" type="image/x-icon" href="https://www.rust-lang.org/static/images/favicon.ico">
+    <style>
+        /* 全体背景: Rust Learnセクションの深緑 */
+        body {
+            margin: 0;
+            font-family: 'Segoe UI', Meiryo, sans-serif;
+            background-color: #2b303b;
+            color: #f5f5f5;
+        }
+
+        /* ヘッダー: 清潔感のある白 */
+        .header {
+            background-color: #ffffff;
+            color: #333;
+            padding: 0 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 70px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+        }
+        .header-left, .header-right { display: flex; align-items: center; }
+        .header-left img { height: 45px; margin-right: 15px; }
+        .header-right img { height: 35px; margin-right: 10px; }
+        .header-title { font-size: 1.6rem; font-weight: bold; color: #2b303b; }
+        .header-site { font-size: 1.2rem; color: #666; }
+
+        /* 追加：ナビゲーションボタンのスタイル */
+        .nav-btn {
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 16px;
+            margin-right: 12px;
+            border-radius: 20px;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: bold;
+            color: #f74c00; /* ヘッダーが白いため、視認性向上のためRustカラーに変更 */
+            border: 1px solid rgba(247, 76, 0, 0.4);
+            background-color: rgba(247, 76, 0, 0.05);
+            transition: all 0.2s ease;
+        }
+        .nav-btn:hover {
+            background-color: #f74c00;
+            color: white;
+            transform: translateY(-1px);
+            box-shadow: 0 2px 5px rgba(247, 76, 0, 0.2);
+        }
+
+        .container { padding: 40px; max-width: 1000px; margin: 0 auto; }
+
+        /* 検索カード */
+        .search-row { display: flex; gap: 20px; margin-bottom: 30px; }
+        .card {
+            background: #ffffff;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            flex: 1;
+            color: #333;
+        }
+
+        #results.card { margin-top: 20px; }
+
+        h2 {
+            margin-top: 0;
+            font-size: 1.1rem;
+            color: #2b303b;
+            border-left: 5px solid #f74c00;
+            padding-left: 12px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        input[type="text"] {
+            width: 100%; box-sizing: border-box; padding: 12px;
+            border: 1px solid #ccc; border-radius: 4px; font-size: 1rem;
+            margin-top: 10px;
+        }
+        input[type="text"]:focus { border-color: #f74c00; outline: none; box-shadow: 0 0 5px rgba(247, 76, 0, 0.3); }
+
+        .search-btn {
+            width: 100%; padding: 12px;
+            background-color: #f74c00;
+            color: white;
+            border: none; border-radius: 4px;
+            cursor: pointer; font-weight: bold;
+            margin-top: 15px; font-size: 1rem;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .search-btn:hover { background-color: #d44000; }
+        .search-btn:active { transform: translateY(1px); }
+
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        tr:hover { background-color: #f9f9f9; }
+        td { border-bottom: 1px solid #eee; padding: 15px; vertical-align: middle; color: #333; }
+
+        .zip-code {
+            font-family: 'Fira Sans', 'Courier New', monospace;
+            font-weight: bold;
+            color: #f74c00;
+            font-size: 1.1rem;
+        }
+
+        .action-btn {
+            padding: 8px 16px; border-radius: 4px; text-decoration: none;
+            color: white; font-size: 0.8rem; font-weight: bold; border: none; cursor: pointer;
+        }
+        .maps-btn { background-color: #4b5262; }
+        .ai-btn { background-color: #10a37f; }
+
+        .not-found { text-align: center; padding: 20px; color: #666; }
+    </style>
+    <script>
+        function openMap(addr) { window.open('https://www.google.com/maps/search/' + encodeURIComponent(addr), '_blank'); }
+        function openAI(addr) { window.open('https://chatgpt.com/?q=' + encodeURIComponent(addr + ' について詳しく教えて'), '_blank'); }
+    </script>
+</head>
+<body>
+    <div class="header">
+        <div class="header-left">
+            <img src="https://www.rust-lang.org/static/images/rust-logo-blk.svg" alt="Rust Logo">
+            <span class="header-title">Rust DB サービス</span>
+        </div>
+        <div class="header-right">
+            <a href='https://ja.wikipedia.org/wiki/Rust_(%E3%83%97%E3%83%AD%E3%82%B0%E3%83%A9%E3%83%9F%E3%83%B3%E3%82%B0%E8%A8%80%E8%AA%9E)' target='_blank' class='nav-btn'>Info</a>
+            <a href='/docs/readme.html' class='nav-btn'>ReadMe</a>
+            
+            <img src="https://sv1.etech21.net/assets/eTech21.png" alt="eTech21">
+            <span class="header-site">e-Tech21.net</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="search-row">
+            <div class="card">
+                <h2>住所検索 / ADDRESS</h2>
+                <form action="/" method="GET">
+                    <input type="text" name="addr" placeholder="例: 新宿区西新宿" value="{{qAddr}}">
+                    <button type="submit" class="search-btn">住所から調べる</button>
+                </form>
+            </div>
+            <div class="card">
+                <h2>郵便番号 / ZIP CODE</h2>
+                <form action="/" method="GET">
+                    <input type="text" name="q" placeholder="例: 1638001" maxlength="7" value="{{qZip}}">
+                    <button type="submit" class="search-btn">番号から調べる</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="results" class="card" style="display: {{display_results}};">
+            <h2>検索結果</h2>
+            <table>
+                {{rows}}
+            </table>
+            <div class="not-found">{{not_found}}</div>
+        </div>
+    </div>
+</body>
+</html>
